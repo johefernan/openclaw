@@ -23,6 +23,7 @@ import {
 } from "../tools-allow-provenance.js";
 import { cronJobUsesToolRuntime, resolveCronRunToolsAllow } from "../tools-allow.js";
 import type {
+  CronPayload,
   CronStoredJob,
   CronToolsAllowExecTarget,
   CronToolsAllowExecTargetRequirement,
@@ -103,6 +104,12 @@ export function resolveCronRequesterExecutionRevision(job: CronStoredJob): strin
 
 export function resolveCronOperatorExecutionRevision(job: CronStoredJob): string {
   return resolveCronRequesterExecutionRevision({ ...job, enabled: true });
+}
+
+export function resolveCronRuntimeAuthorityRevision(job: CronStoredJob): string {
+  return resolveCronOperatorExecutionRevision(
+    isTimeScheduledJob(job) ? { ...job, schedule: { kind: "every", everyMs: 60_000 } } : job,
+  );
 }
 
 function cronRecipientSource(job: CronStoredJob, recipient: string | undefined) {
@@ -543,6 +550,32 @@ export function reconcileRuntimeAuthority(params: {
       params.job.runtimeAuthorityRecoveryRequired = true;
       delete params.job.runtimeAuthority;
     }
+  }
+}
+
+export function withCronOccurrencePayload(job: CronStoredJob, payload: CronPayload): CronStoredJob {
+  const occurrence = { ...job, payload };
+  return job.runtimeAuthorityRevision &&
+    job.runtimeAuthorityRevision === resolveCronRuntimeAuthorityRevision(job)
+    ? { ...occurrence, runtimeAuthorityRevision: resolveCronRuntimeAuthorityRevision(occurrence) }
+    : occurrence;
+}
+
+export function recordCronRuntimeAuthorityRevision(
+  job: CronStoredJob,
+  previousJob: CronStoredJob | undefined,
+  captured: boolean,
+  personalAccount: boolean,
+): void {
+  if (!job.runtimeAuthority || (captured && !personalAccount)) {
+    delete job.runtimeAuthorityRevision;
+  } else if (captured) {
+    job.runtimeAuthorityRevision = resolveCronRuntimeAuthorityRevision(job);
+  } else if (
+    previousJob &&
+    resolveCronRuntimeAuthorityRevision(previousJob) !== resolveCronRuntimeAuthorityRevision(job)
+  ) {
+    delete job.runtimeAuthorityRevision;
   }
 }
 

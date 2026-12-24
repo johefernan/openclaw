@@ -558,6 +558,13 @@ export function readScheduledCodexAppManagedRequirementsFingerprint(
   return auth?.kind === "configured-app-server" ? auth.managedRequirementsFingerprint : undefined;
 }
 
+export function resolveScheduledCodexAppAuthProfileId(
+  authority: EmbeddedRunAttemptParams["scheduledRuntimeAuthority"],
+): string | undefined {
+  const auth = parseScheduledCodexAppAuthority(authority)?.auth;
+  return auth && auth.kind === undefined ? auth.profileId : undefined;
+}
+
 export function assertScheduledCodexAppAuthorityRuntime(
   connection: Pick<
     CodexAttemptConnection,

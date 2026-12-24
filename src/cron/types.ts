@@ -429,6 +429,7 @@ export type CronStoredJob = Omit<CronJob, "streamExecutionHost" | "payloadSource
   toolsAllowExecTargetRequirement?: CronToolsAllowExecTargetRequirement;
   runtimeAuthority?: CronRuntimeAuthority;
   runtimeAuthorityRecoveryRequired?: true;
+  runtimeAuthorityRevision?: string;
 };
 
 export type CronStoreFile = {

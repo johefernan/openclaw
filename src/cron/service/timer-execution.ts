@@ -31,6 +31,7 @@ import type {
 } from "../types.js";
 import { abortErrorMessage, cronAbortErrorClassification } from "./execution-errors.js";
 import { waitForCronExecutionIdle } from "./execution-idle.js";
+import { withCronOccurrencePayload } from "./jobs-tool-policy.js";
 import { admitCronOccurrence, resolvePausedOccurrence } from "./occurrence-admission.js";
 import {
   describeCronHostExecutionRestriction,
@@ -377,7 +378,10 @@ export async function executeJobCore(
         };
       }
       if (evaluation.message !== undefined) {
-        effectiveJob = { ...job, payload: appendCronPayloadText(job.payload, evaluation.message) };
+        effectiveJob = withCronOccurrencePayload(
+          job,
+          appendCronPayloadText(job.payload, evaluation.message),
+        );
       }
     }
     if (options?.assertRunCurrent) {
@@ -412,10 +416,10 @@ export async function executeJobCore(
       return triggerEval ? { ...result, triggerEval } : result;
     }
     if (options?.streamBatch !== undefined) {
-      effectiveJob = {
-        ...effectiveJob,
-        payload: appendCronPayloadText(effectiveJob.payload, options.streamBatch),
-      };
+      effectiveJob = withCronOccurrencePayload(
+        effectiveJob,
+        appendCronPayloadText(effectiveJob.payload, options.streamBatch),
+      );
     }
     if (runsCronMainSessionRoute(effectiveJob, job)) {
       const overflowIds = sessionPreparation?.notices.overflowIds;

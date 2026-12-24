@@ -42,6 +42,7 @@ export function declarativeFields(job: CronStoredJob, includeEnabled: boolean) {
         ? { ...operatorSource, source: { ...operatorSource.source, sourceRunId: undefined } }
         : operatorSource,
     runtimeAuthorityRecoveryRequired: job.runtimeAuthorityRecoveryRequired,
+    runtimeAuthorityRevision: job.runtimeAuthorityRevision,
     delivery: job.delivery,
     displayName: job.displayName,
     ...(includeEnabled

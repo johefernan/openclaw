@@ -28,6 +28,7 @@ import {
   reconcileCronOperatorSource,
   resolveCronOperatorExecutionRevision,
   reconcileRuntimeAuthority,
+  recordCronRuntimeAuthorityRevision,
 } from "../service/jobs-tool-policy.js";
 import { applyDeclarativeJobSpec, applyJobPatch, createJob } from "../service/jobs.js";
 import {
@@ -644,6 +645,12 @@ export function planCronJobMutation(
         "Re-enable this stream from an authenticated turn before editing its source.",
       );
     }
+    recordCronRuntimeAuthorityRevision(
+      nextJob,
+      previousJob,
+      options.captured,
+      options.personalRuntimeAuthority === true,
+    );
     if (
       nextJob.state.review?.offer &&
       nextJob.state.review.configRevision !== resolveCronJobConfigRevision(nextJob)

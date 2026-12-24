@@ -153,6 +153,11 @@ broader limits.
   next run reports that app access requires reauthorization.
 - **Jobs without recorded app access:** they run without Codex apps. Recreate or
   reauthorize the job from a new authenticated owner turn.
+- **Personal ChatGPT accounts:** a job running in its own session uses its
+  owner's account while it runs what the owner authorized. Schedule, pause and
+  description changes, by anyone who can manage it, keep that. After other
+  changes, recreate it from the creating chat with the same tools, then
+  delete the old one.
 
 See [Automations](/automation/cron-jobs#codex-apps-in-scheduled-automations).
 

@@ -34,7 +34,10 @@ import {
   isMissingCronPinnedProfile,
   resolveCronLegacyPinnedProfileId,
 } from "../inference-binding.js";
-import { transferredCronAuthContext } from "../owner-transfer-account.js";
+import {
+  resolveCronRuntimeAuthorityOwnerAccount,
+  transferredCronAuthContext,
+} from "../owner-transfer-account.js";
 import { CronSessionLifecycleClaimError } from "../run-authority.js";
 import { createCronRunDiagnosticsFromError } from "../run-diagnostics.js";
 import type { CronWorkspaceLease } from "../run-workspace.js";
@@ -621,8 +624,13 @@ export async function resolveCronRunPreparation(params: CronRunPreparationParams
               configuredProfileId,
             ),
           });
+        const ownerAccount = input.job.runtimeAuthority
+          ? await resolveCronRuntimeAuthorityOwnerAccount(input.job, operatorAuthority)
+          : undefined;
         const authSelection = input.job.runtimeAuthority
-          ? undefined
+          ? ownerAccount
+            ? await selectAuth(ownerAccount)
+            : undefined
           : await selectAuth(jobProfileId ?? legacyProfileId ?? selectedProfileId).catch(
               (error: unknown) => {
                 if (isMissingCronPinnedProfile(error, legacyProfileId)) {

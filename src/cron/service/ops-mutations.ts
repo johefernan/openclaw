@@ -23,6 +23,7 @@ import {
   usesLastCronChannel,
   withKnownLastChannel,
 } from "../delivery-plan.js";
+import { cronRuntimeAuthorityUsesPersonalAccount } from "../owner-transfer-account.js";
 import { normalizeCronRunJobId } from "../run-history.js";
 import { removeCronJobBaseSession } from "../session-reaper.js";
 import { resolveCronDeliverySessionKey } from "../session-target.js";
@@ -38,6 +39,7 @@ import { findJobOrThrow } from "./jobs-scheduling.js";
 import {
   consumeRuntimeAuthorityMutationOptions,
   reconcileRuntimeAuthority,
+  recordCronRuntimeAuthorityRevision,
 } from "./jobs-tool-policy.js";
 import {
   cronPatchTouchesDeliveryResolution,
@@ -267,13 +269,22 @@ export async function add(
       return { ...existing, created: false, updated: false, job: existing };
     }
     const captured = consumeRuntimeAuthorityMutationOptions(opts);
-    Object.assign(mutation.options, captured);
+    const personalRuntimeAuthority = await cronRuntimeAuthorityUsesPersonalAccount(
+      captured.runtimeAuthority,
+    );
+    Object.assign(mutation.options, captured, { personalRuntimeAuthority });
     if (!existing?.pluginCommand) {
       reconcileRuntimeAuthority({
         job,
         ...captured,
         explicitlyMutatesToolsAllow: normalizedInput.payload.toolsAllow !== undefined,
       });
+      recordCronRuntimeAuthorityRevision(
+        job,
+        existing,
+        captured.captured,
+        personalRuntimeAuthority,
+      );
     }
     plan.updated =
       existing !== undefined &&
@@ -464,7 +475,11 @@ async function updateLoadedJob(params: {
     throw new Error(`unknown cron job id: ${id}`);
   }
   const captured = consumeRuntimeAuthorityMutationOptions(opts);
-  Object.assign(mutation.options, captured);
+  Object.assign(mutation.options, captured, {
+    personalRuntimeAuthority: await cronRuntimeAuthorityUsesPersonalAccount(
+      captured.runtimeAuthority,
+    ),
+  });
   if (!previousJob.pluginCommand) {
     reconcileRuntimeAuthority({
       job: nextJob,

@@ -15,6 +15,7 @@ export class CronJobConfigRevisionConflictError extends Error {
 function configRevisionDefinition(projected: CronStoredJob) {
   const {
     pendingOwnerProfileId: _offer,
+    runtimeAuthorityRevision: _runtimeAuthorityRevision,
     updatedAtMs: _updatedAtMs,
     state: _state,
     ...definition

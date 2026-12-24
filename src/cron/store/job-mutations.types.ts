@@ -37,6 +37,7 @@ type CronJobMutationOptions = Pick<
   declaredAlert?: Pick<CronStoredJob, "failureAlert" | "delivery">;
   captured: boolean;
   runtimeAuthority?: CronRuntimeAuthority;
+  personalRuntimeAuthority?: boolean;
 };
 
 export type CronReauthorization = {

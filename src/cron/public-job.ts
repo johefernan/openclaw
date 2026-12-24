@@ -21,6 +21,7 @@ export function toPublicCronJob(job: CronStoredJob): CronJob {
     toolsAllowExecTargetRequirement: _toolsAllowExecTargetRequirement,
     runtimeAuthority: _runtimeAuthority,
     runtimeAuthorityRecoveryRequired: _runtimeAuthorityRecoveryRequired,
+    runtimeAuthorityRevision: _runtimeAuthorityRevision,
     ...publicJob
   } = job;
   const state = { ...job.state };
