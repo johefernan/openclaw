@@ -179,6 +179,7 @@ export async function admitScheduledOccurrence(
   let pause: CronParentUnavailable | undefined;
   let childParent: ScheduledOccurrence["childParent"];
   let parentWatch: ParentResetWatch | undefined;
+  const verifiedJobOwnerByGrant = new WeakMap<AdmittedRunOperatorAuthority, boolean>();
   try {
     if (params.trigger === "cron" && !job.operatorSource) {
       requester = resolveScheduledRequester(job);
@@ -299,11 +300,17 @@ export async function admitScheduledOccurrence(
           run.operatorAuthority ? { ...facts, operatorGrant: run.operatorAuthority.grant } : facts,
         );
         if (result.status === "ready" && job.operatorSource) {
-          verifiedJobOwner = isJobOwnerSource(
-            job.operatorSource.source.snapshot,
-            job.ownerProfileId,
-            await captureRuntimeConfigAsyncReader()(),
-          );
+          const grant = run.operatorAuthority;
+          verifiedJobOwner =
+            (grant && verifiedJobOwnerByGrant.get(grant)) ??
+            isJobOwnerSource(
+              job.operatorSource.source.snapshot,
+              job.ownerProfileId,
+              await captureRuntimeConfigAsyncReader()(),
+            );
+          if (grant) {
+            verifiedJobOwnerByGrant.set(grant, verifiedJobOwner);
+          }
         }
         if (
           result.status === "ready" &&

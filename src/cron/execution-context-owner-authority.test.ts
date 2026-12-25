@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GATEWAY_OWNER_PROFILE_ID } from "../../packages/gateway-protocol/src/schema/users.js";
-import { readAdmittedRunOperatorAuthority } from "../agents/admitted-run-context.js";
+import {
+  type AdmittedRunOperatorAuthority,
+  readAdmittedRunOperatorAuthority,
+} from "../agents/admitted-run-context.js";
 import { createTestOperatorAuthority } from "../agents/admitted-run-context.test-support.js";
 import { AUTOMATIONS_TOOL_NAME } from "../agents/tools/automations-tool-name.js";
 import type { AnyAgentTool } from "../agents/tools/common.js";
@@ -15,6 +18,7 @@ import type {
   ScheduledExecutionFacts,
 } from "./execution-context.js";
 import { createTestCronOperatorSource } from "./execution-context.test-support.js";
+import type { ScheduledOccurrence } from "./scheduled-occurrence.js";
 import type { CronStoredJob } from "./types.js";
 
 const intentTools = vi.hoisted(() => () => [
@@ -173,18 +177,25 @@ afterEach(() => {
   releaseProfiles = undefined;
 });
 
-async function admitRun(stored: CronStoredJob, scopes?: readonly string[]) {
+async function admitRun(
+  stored: CronStoredJob,
+  scopes?: readonly string[],
+  current?: { occurrence: ScheduledOccurrence; authority?: AdmittedRunOperatorAuthority },
+) {
+  const authority =
+    current?.authority ??
+    (scopes &&
+      createTestOperatorAuthority({
+        profileId: stored.operatorSource?.source.snapshot.profileId ?? "",
+        scopes,
+      }));
   const { occurrence, scheduledExecution, admission } = await prepareScheduledTestRun({
+    occurrence: current?.occurrence,
     cfg: CFG,
     job: stored,
     sessionKey: RUN_KEY,
     toolsAllow: TOOLS_ALLOW,
-    operatorAuthority:
-      scopes &&
-      createTestOperatorAuthority({
-        profileId: stored.operatorSource?.source.snapshot.profileId ?? "",
-        scopes,
-      }),
+    operatorAuthority: authority,
   });
   const admitted = await admission.preparedRunAdmission.admit("embedded");
   const result = scheduledExecution.result;
@@ -193,6 +204,8 @@ async function admitRun(stored: CronStoredJob, scopes?: readonly string[]) {
   }
   return {
     admitted,
+    occurrence,
+    authority,
     senderIsOwner: resolveScheduledSenderBit(result)?.senderIsOwner,
     settle: () => {
       admission.close();
@@ -201,7 +214,10 @@ async function admitRun(stored: CronStoredJob, scopes?: readonly string[]) {
   };
 }
 
-type Run = Omit<Awaited<ReturnType<typeof admitRun>>, "senderIsOwner"> & {
+type Run = Omit<
+  Awaited<ReturnType<typeof admitRun>>,
+  "senderIsOwner" | "occurrence" | "authority"
+> & {
   senderIsOwner?: boolean;
 };
 
@@ -383,6 +399,46 @@ describe("scheduled owner authority", () => {
       expect(embedded.includes("nodes")).toBe(extended);
       expect(await callableOwnerOnly(await cliTools(run))).toContain("nodes");
       run.settle();
+    },
+  );
+
+  it.each([
+    ["removed", true],
+    ["added", false],
+  ] as const)(
+    "keeps a run's tools for its admitted grant when the identity grant is %s",
+    async (_name, grantedAtStart) => {
+      seedScheduledSessions();
+      const stored = savedSignInJob(memberProfileId, "admin@example.test");
+      const setGrant = (granted: boolean) =>
+        setRuntimeConfigSnapshot({
+          ...CFG,
+          gateway: {
+            ...CFG.gateway,
+            auth: {
+              identityScopes: {
+                "admin@example.test": [granted ? "operator.admin" : "operator.write"],
+              },
+            },
+          },
+        });
+      const hasNodes = async (current?: Parameters<typeof admitRun>[2]) => {
+        const run = await admitRun(stored, ["operator.admin"], current);
+        const names = await callableOwnerOnly(await embeddedTools(run));
+        run.settle();
+        return {
+          nodes: names.includes("nodes"),
+          occurrence: run.occurrence,
+          authority: run.authority,
+        };
+      };
+      setGrant(grantedAtStart);
+      const started = await hasNodes();
+      expect(started.nodes).toBe(grantedAtStart);
+      setGrant(!grantedAtStart);
+      expect((await hasNodes(started)).nodes).toBe(grantedAtStart);
+      expect((await hasNodes({ occurrence: started.occurrence })).nodes).toBe(!grantedAtStart);
+      expect((await hasNodes()).nodes).toBe(!grantedAtStart);
     },
   );
 
