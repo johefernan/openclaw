@@ -567,7 +567,7 @@ export function recordCronRuntimeAuthorityRevision(
   captured: boolean,
   personalAccount: boolean,
 ): void {
-  if (!job.runtimeAuthority || (captured && !personalAccount)) {
+  if (!job.runtimeAuthority || job.sessionTarget !== "isolated" || (captured && !personalAccount)) {
     delete job.runtimeAuthorityRevision;
   } else if (captured) {
     job.runtimeAuthorityRevision = resolveCronRuntimeAuthorityRevision(job);
